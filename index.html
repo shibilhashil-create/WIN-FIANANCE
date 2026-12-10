@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aura Win — Simple Finance &amp; Stock Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">AURA WIN</div>
+          <div class="brand-sub">Simple Accounts</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Main Sections">
+        <button class="nav-item is-active" data-tab="analytics" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-item" data-tab="sales" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          <span>Sales &amp; Combos</span>
+        </button>
+        <button class="nav-item" data-tab="purchases" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Purchases</span>
+        </button>
+        <button class="nav-item" data-tab="expenses" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Expenses</span>
+        </button>
+        <button class="nav-item" data-tab="withdrawals" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Partner Withdrawals</span>
+        </button>
+        <button class="nav-item" data-tab="master" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Items &amp; Suppliers</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-badge" id="syncBadge">
+          <span class="dot-live"></span>
+          <span id="syncStatusText">Connecting Supabase...</span>
+        </div>
+        <button class="btn btn-outline btn-sm btn-full" id="openDataModalBtn" type="button">
+          Export / Reset Data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="pageTitle">Analytics</h1>
+            <p class="page-subtitle" id="pageSubtitle">Sales, purchases, expenses, partner withdrawals &amp; balance stock</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline btn-sm" id="toggleValuesBtn" type="button">Show Values</button>
+          <button class="btn btn-primary btn-sm" id="quickAddSaleBtn" type="button">+ New Sale</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- TAB 1: ANALYTICS -->
+        <section class="tab-panel is-active" id="tab-analytics">
+          <!-- Simple Charts (Opening Screen) -->
+          <div class="analytics-grid">
+            <div class="card chart-card chart-card--wide">
+              <div class="card-head">
+                <div>
+                  <h2>Daily Sales, Purchases &amp; Expenses</h2>
+                </div>
+                <div class="chart-legend">
+                  <span><i class="swatch swatch-sales"></i>Sales</span>
+                  <span><i class="swatch swatch-purchase"></i>Purchases</span>
+                  <span><i class="swatch swatch-expense"></i>Expenses</span>
+                </div>
+              </div>
+              <div class="chart-box" id="trendChart"></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-head">
+                <h2>Expense Breakdown</h2>
+              </div>
+              <div class="chart-box" id="expenseChart"></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="card-head">
+                <h2>Top Selling Items &amp; Combos</h2>
+              </div>
+              <div class="chart-box" id="topItemsChart"></div>
+            </div>
+          </div>
+
+          <!-- Balance Stock Table -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Balance Stock Table</h2>
+                <p class="muted">Purchased minus Direct, Combo &amp; Damage/Sample = Remaining Stock</p>
+              </div>
+              <span class="pill pill-green" id="stockTotalBadge">0 In Stock</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th class="num">Purchased</th>
+                    <th class="num">Direct</th>
+                    <th class="num">Combo</th>
+                    <th class="num">Dmg/Smpl</th>
+                    <th class="num">Balance Stock</th>
+                    <th class="num col-fin-value is-hidden">Stock Value</th>
+                  </tr>
+                </thead>
+                <tbody id="stockTableBody"></tbody>
+                <tfoot id="stockTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Hidden by default: Financial KPIs & Sales Summary -->
+          <div id="financialSummaryBlock" class="financial-summary is-hidden">
+            <div class="kpi-grid" id="analyticsKpis"></div>
+
+            <!-- Leveled Direct vs Combo Sales Summary -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Sales Summary (Direct vs Combo)</h2>
+                  <p class="muted">Individual item sales and combo sales totaled clearly</p>
+                </div>
+                <span class="pill pill-green" id="leveledSalesTotalBadge">₹0.00 Total</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table data-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th class="num">Orders</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Item Amount</th>
+                      <th class="num">Delivery</th>
+                      <th class="num">Total Sales</th>
+                    </tr>
+                  </thead>
+                  <tbody id="leveledSalesBody"></tbody>
+                  <tfoot id="leveledSalesFoot"></tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SALES & COMBOS (+ SEPARATE DAMAGE & SAMPLE) -->
+        <section class="tab-panel" id="tab-sales">
+          <div class="card form-card">
+            <div class="card-head">
+              <div>
+                <h2>Sales Entry</h2>
+                <p class="muted">Choose Individual Item or Combo Package</p>
+              </div>
+              <div class="segmented" role="tablist" aria-label="Sale Type">
+                <button type="button" class="segmented-btn is-active" id="modeSingleBtn" data-sale-mode="single">Individual Sale</button>
+                <button type="button" class="segmented-btn" id="modeComboBtn" data-sale-mode="combo">Combo Sale</button>
+              </div>
+            </div>
+            <form id="saleForm" class="entry-form">
+              <input type="hidden" id="saleEditId" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="saleDate">Date</label>
+                  <input type="date" id="saleDate" required />
+                </div>
+                <div class="field field--span2">
+                  <label for="saleItem" id="saleItemLabel">Select Item</label>
+                  <select id="saleItem" required></select>
+                </div>
+                <div class="field">
+                  <label for="saleQty">Quantity</label>
+                  <input type="number" id="saleQty" min="1" step="1" value="1" required />
+                </div>
+                <div class="field">
+                  <label for="saleUnitPrice">Unit Price (₹)</label>
+                  <input type="number" id="saleUnitPrice" min="0" step="0.01" required />
+                </div>
+                <div class="field">
+                  <label for="saleDelivery">Delivery (₹)</label>
+                  <input type="number" id="saleDelivery" min="0" step="0.01" value="0" />
+                </div>
+                <div class="field field--span2">
+                  <label for="saleNotes">Note</label>
+                  <input type="text" id="saleNotes" placeholder="Customer or note (optional)" />
+                </div>
+              </div>
+
+              <div class="calc-strip">
+                <div class="calc-box">
+                  <span>Item Subtotal</span>
+                  <strong id="saleLiveSubtotal">₹0.00</strong>
+                </div>
+                <div class="calc-op">+</div>
+                <div class="calc-box">
+                  <span>Delivery</span>
+                  <strong id="saleLiveDelivery">₹0.00</strong>
+                </div>
+                <div class="calc-op">=</div>
+                <div class="calc-box calc-box--total">
+                  <span>Total Amount</span>
+                  <strong id="saleLiveTotal">₹0.00</strong>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <div class="combo-preview" id="saleComboPreview"></div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost is-hidden" id="saleCancelEdit">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="saleSubmitBtn">Save Sale</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Sales List</h2>
+                <p class="muted" id="salesCountText">0 entries</p>
+              </div>
+              <div class="filter-bar">
+                <select id="salesTypeFilter" class="select-compact">
+                  <option value="all">All Sales</option>
+                  <option value="single">Individual Only</option>
+                  <option value="combo">Combos Only</option>
+                </select>
+                <input type="search" id="salesSearch" class="input-compact" placeholder="Search..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Item / Combo</th>
+                    <th>Type</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Price</th>
+                    <th class="num">Delivery</th>
+                    <th class="num">Total</th>
+                    <th>Note</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="salesTableBody"></tbody>
+                <tfoot id="salesTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- SEPARATE SECTION: DAMAGE & SAMPLE PICKED -->
+          <div class="section-divider">
+            <span>Separate Entry • Damage &amp; Sample Picked</span>
+          </div>
+
+          <div class="card form-card form-card--warn">
+            <div class="card-head">
+              <div>
+                <h2>Damage &amp; Sample Picked Entry</h2>
+                <p class="muted">Deducts from stock without adding to sales revenue</p>
+              </div>
+              <div class="segmented" role="tablist" aria-label="Stock Loss Type">
+                <button type="button" class="segmented-btn segmented-btn--rose is-active" id="adjModeDamageBtn" data-adj-mode="damage">Damage</button>
+                <button type="button" class="segmented-btn segmented-btn--amber" id="adjModeSampleBtn" data-adj-mode="sample">Sample Picked</button>
+              </div>
+            </div>
+            <form id="adjustmentForm" class="entry-form">
+              <input type="hidden" id="adjEditId" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="adjDate">Date</label>
+                  <input type="date" id="adjDate" required />
+                </div>
+                <div class="field field--span2">
+                  <label for="adjItem">Product</label>
+                  <select id="adjItem" required></select>
+                </div>
+                <div class="field">
+                  <label for="adjQty">Quantity</label>
+                  <input type="number" id="adjQty" min="1" step="1" value="1" required />
+                </div>
+                <div class="field field--span2">
+                  <label for="adjNotes">Reason / Picked By</label>
+                  <input type="text" id="adjNotes" placeholder="e.g. Damaged piece, Sample for demo" />
+                </div>
+              </div>
+              <div class="form-actions">
+                <div class="combo-preview" id="adjStockPreview"></div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost is-hidden" id="adjCancelEdit">Cancel</button>
+                  <button type="submit" class="btn btn-danger" id="adjSubmitBtn">Save Damage</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Damage &amp; Sample List</h2>
+                <p class="muted" id="adjCountText">0 entries</p>
+              </div>
+              <select id="adjTypeFilter" class="select-compact">
+                <option value="all">All (Damage + Sample)</option>
+                <option value="damage">Damage Only</option>
+                <option value="sample">Sample Picked Only</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th class="num">Qty</th>
+                    <th>Reason / Picked By</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adjTableBody"></tbody>
+                <tfoot id="adjTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: PURCHASES -->
+        <section class="tab-panel" id="tab-purchases">
+          <div class="card form-card">
+            <div class="card-head">
+              <div>
+                <h2>Purchase Entry</h2>
+                <p class="muted">Select product and supplier from dropdowns</p>
+              </div>
+              <span class="pill pill-blue" id="purchaseTotalBadge">Total: ₹0.00</span>
+            </div>
+            <form id="purchaseForm" class="entry-form">
+              <input type="hidden" id="purchaseEditId" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="purchaseDate">Date</label>
+                  <input type="date" id="purchaseDate" required />
+                </div>
+                <div class="field">
+                  <label for="purchaseItem">Item</label>
+                  <select id="purchaseItem" required></select>
+                </div>
+                <div class="field field--span2">
+                  <label for="purchaseSupplier">Supplier</label>
+                  <div class="input-with-btn">
+                    <select id="purchaseSupplier" required></select>
+                    <button type="button" class="btn btn-outline btn-sm" id="quickAddSupplierBtn">+ New</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="purchaseQty">Quantity</label>
+                  <input type="number" id="purchaseQty" min="1" step="1" value="1" required />
+                </div>
+                <div class="field">
+                  <label for="purchaseCost">Unit Cost (₹)</label>
+                  <input type="number" id="purchaseCost" min="0" step="0.01" required />
+                </div>
+                <div class="field field--total">
+                  <label>Total</label>
+                  <div class="live-total" id="purchaseLiveTotal">₹0.00</div>
+                </div>
+              </div>
+              <div class="form-actions">
+                <span></span>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost is-hidden" id="purchaseCancelEdit">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="purchaseSubmitBtn">Save Purchase</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Purchase List</h2>
+                <p class="muted" id="purchaseCountText">0 entries</p>
+              </div>
+              <div class="filter-bar">
+                <select id="purchaseSupplierFilter" class="select-compact">
+                  <option value="all">All Suppliers</option>
+                </select>
+                <input type="search" id="purchaseSearch" class="input-compact" placeholder="Search..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Item</th>
+                    <th>Supplier</th>
+                    <th class="num">Qty</th>
+                    <th class="num">Unit Cost</th>
+                    <th class="num">Total</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="purchaseTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Purchase Summary by Supplier</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Supplier</th>
+                    <th class="num">Orders</th>
+                    <th class="num">Total Units</th>
+                    <th class="num">Total Spend</th>
+                  </tr>
+                </thead>
+                <tbody id="purchaseSupplierSummaryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: EXPENSES -->
+        <section class="tab-panel" id="tab-expenses">
+          <div class="card form-card">
+            <div class="card-head">
+              <div>
+                <h2>Expense Entry</h2>
+                <p class="muted">Record courier, ads, travel, and other expenses</p>
+              </div>
+              <span class="pill pill-rose" id="expenseTotalBadge">Total: ₹0.00</span>
+            </div>
+            <form id="expenseForm" class="entry-form">
+              <input type="hidden" id="expenseEditId" />
+              <div class="form-grid">
+                <div class="field">
+                  <label for="expenseDate">Date</label>
+                  <input type="date" id="expenseDate" required />
+                </div>
+                <div class="field">
+                  <label for="expenseCategory">Category</label>
+                  <select id="expenseCategory" required>
+                    <option value="Courier / Shipping">Courier / Shipping</option>
+                    <option value="Marketing & Ads">Marketing &amp; Ads</option>
+                    <option value="Packaging">Packaging</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Rent & Utilities">Rent &amp; Utilities</option>
+                    <option value="Miscellaneous">Miscellaneous</option>
+                  </select>
+                </div>
+                <div class="field field--span2">
+                  <label for="expenseNotes">Notes</label>
+                  <input type="text" id="expenseNotes" placeholder="e.g. Post Charges, Recharge" />
+                </div>
+                <div class="field">
+                  <label for="expenseAmount">Amount (₹)</label>
+                  <input type="number" id="expenseAmount" min="0.01" step="0.01" required />
+                </div>
+              </div>
+              <div class="form-actions">
+                <span></span>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-ghost is-hidden" id="expenseCancelEdit">Cancel</button>
+                  <button type="submit" class="btn btn-primary" id="expenseSubmitBtn">Save Expense</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Expense List</h2>
+                <p class="muted" id="expenseCountText">0 entries</p>
+              </div>
+              <div class="filter-bar">
+                <select id="expenseCategoryFilter" class="select-compact">
+                  <option value="all">All Categories</option>
+                </select>
+                <input type="search" id="expenseSearch" class="input-compact" placeholder="Search..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Notes</th>
+                    <th class="num">Amount</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="expenseTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: PARTNER WITHDRAWALS -->
+        <section class="tab-panel" id="tab-withdrawals">
+          <div class="split-grid split-grid--even">
+            <div class="card form-card">
+              <div class="card-head">
+                <div>
+                  <h2>Partner Withdrawal Entry</h2>
+                  <p class="muted">Record cash taken by partners</p>
+                </div>
+                <span class="pill pill-purple" id="withdrawalTotalBadge">Total: ₹0.00</span>
+              </div>
+              <form id="withdrawalForm" class="entry-form">
+                <input type="hidden" id="withdrawalEditId" />
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="withdrawalDate">Date</label>
+                    <input type="date" id="withdrawalDate" required />
+                  </div>
+                  <div class="field">
+                    <label for="withdrawalPartner">Partner</label>
+                    <div class="input-with-btn">
+                      <select id="withdrawalPartner" required></select>
+                      <button type="button" class="btn btn-outline btn-sm" id="addPartnerBtn">+ New</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="withdrawalMode">Mode</label>
+                    <select id="withdrawalMode">
+                      <option value="UPI">UPI</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="withdrawalAmount">Amount (₹)</label>
+                    <input type="number" id="withdrawalAmount" min="0.01" step="0.01" required />
+                  </div>
+                  <div class="field field--span2">
+                    <label for="withdrawalNotes">Notes</label>
+                    <input type="text" id="withdrawalNotes" placeholder="Optional note" />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <span></span>
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-ghost is-hidden" id="withdrawalCancelEdit">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="withdrawalSubmitBtn">Save Withdrawal</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Partner Summary</h2>
+                  <p class="muted" id="cashInBusinessText">Cash in Business: ₹0.00</p>
+                </div>
+              </div>
+              <div id="partnersBalanceList" class="partner-cards"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Withdrawal History</h2>
+                <p class="muted" id="withdrawalCountText">0 entries</p>
+              </div>
+              <select id="withdrawalPartnerFilter" class="select-compact">
+                <option value="all">All Partners</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Partner</th>
+                    <th>Mode</th>
+                    <th>Notes</th>
+                    <th class="num">Amount</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="withdrawalTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: ITEMS, COMBOS & SUPPLIERS -->
+        <section class="tab-panel" id="tab-master">
+          <div class="split-grid split-grid--even">
+            <div class="card">
+              <div class="card-head">
+                <h2>Items &amp; Prices</h2>
+              </div>
+              <form id="itemMasterForm" class="entry-form entry-form--compact">
+                <input type="hidden" id="itemEditId" />
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="masterItemName">Item Name</label>
+                    <input type="text" id="masterItemName" placeholder="e.g. MP7" required />
+                  </div>
+                  <div class="field">
+                    <label for="masterItemPrice">Selling Price (₹)</label>
+                    <input type="number" id="masterItemPrice" min="0" step="0.01" required />
+                  </div>
+                  <div class="field field--btn">
+                    <button type="submit" class="btn btn-primary" id="itemMasterSubmitBtn">Save Item</button>
+                  </div>
+                </div>
+              </form>
+              <div class="table-wrap">
+                <table class="data-table data-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th class="num">Price</th>
+                      <th class="actions-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="itemMasterBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Suppliers List</h2>
+              </div>
+              <form id="supplierMasterForm" class="entry-form entry-form--compact">
+                <input type="hidden" id="supplierEditId" />
+                <div class="form-grid">
+                  <div class="field field--span2">
+                    <label for="masterSupplierName">Supplier Name</label>
+                    <input type="text" id="masterSupplierName" placeholder="e.g. MM TOYS" required />
+                  </div>
+                  <div class="field field--btn">
+                    <button type="submit" class="btn btn-primary" id="supplierMasterSubmitBtn">Save Supplier</button>
+                  </div>
+                </div>
+              </form>
+              <div class="table-wrap">
+                <table class="data-table data-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Supplier</th>
+                      <th class="actions-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="supplierMasterBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Combo Packages</h2>
+                <p class="muted">Select items included in each combo for automatic stock deduction</p>
+              </div>
+            </div>
+            <form id="comboMasterForm" class="entry-form entry-form--compact">
+              <input type="hidden" id="comboEditId" />
+              <div class="form-grid">
+                <div class="field field--span2">
+                  <label for="masterComboName">Combo Name</label>
+                  <input type="text" id="masterComboName" placeholder="e.g. 4-in-1 Combo" required />
+                </div>
+                <div class="field">
+                  <label for="masterComboPrice">Combo Price (₹)</label>
+                  <input type="number" id="masterComboPrice" min="0" step="0.01" required />
+                </div>
+              </div>
+              <div class="combo-builder">
+                <label class="combo-builder-label">Items Inside Combo</label>
+                <div id="comboComponentsContainer" class="combo-components-list"></div>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-outline btn-sm" id="addComboComponentBtn">+ Add Item</button>
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-ghost is-hidden" id="comboCancelEdit">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="comboMasterSubmitBtn">Save Combo</button>
+                  </div>
+                </div>
+              </div>
+            </form>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Combo Package</th>
+                    <th>Included Items</th>
+                    <th class="num">Price</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="comboMasterBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Export / Reset Modal -->
+  <div class="modal-backdrop is-hidden" id="dataModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dataModalTitle">
+      <div class="modal-head">
+        <h2 id="dataModalTitle">Export &amp; Reset Data</h2>
+        <button class="icon-btn" id="closeDataModalBtn" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-grid">
+          <button class="btn btn-outline" id="exportSalesCsvBtn" type="button">Download Sales CSV</button>
+          <button class="btn btn-outline" id="exportPurchasesCsvBtn" type="button">Download Purchases CSV</button>
+          <button class="btn btn-outline" id="exportExpensesCsvBtn" type="button">Download Expenses CSV</button>
+          <button class="btn btn-outline" id="exportWithdrawalsCsvBtn" type="button">Download Withdrawals CSV</button>
+          <button class="btn btn-outline" id="exportAdjustmentsCsvBtn" type="button">Download Damage &amp; Sample CSV</button>
+          <button class="btn btn-primary" id="exportJsonBtn" type="button">Download Backup JSON</button>
+        </div>
+        <div class="danger-zone">
+          <div>
+            <strong>Reset to Google Sheet Data</strong>
+            <p class="muted">Restores original purchases, sales, expenses, items, suppliers &amp; combos.</p>
+          </div>
+          <button class="btn btn-danger btn-sm" id="resetSeedBtn" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="seed-data.js"></script>
+  <script src="supabase-sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
