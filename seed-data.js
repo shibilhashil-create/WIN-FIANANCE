@@ -1,12 +1,12 @@
 window.AURA_WIN_SEED = {
   items: [
-    { id: "itm_mp7", name: "MP7", category: "Toy Gun", basePrice: 499 },
-    { id: "itm_mp5", name: "MP5", category: "Toy Gun", basePrice: 699 },
-    { id: "itm_cam", name: "Camera Toy", category: "Toy", basePrice: 199 },
-    { id: "itm_koya", name: "Koya Koya", category: "Toy", basePrice: 149 },
-    { id: "itm_ammo", name: "Ammo", category: "Ammo", basePrice: 49 },
-    { id: "itm_m416", name: "M416", category: "Toy Gun", basePrice: 950 },
-    { id: "itm_slr", name: "SLR", category: "Toy Gun", basePrice: 0 }
+    { id: "itm_mp7", name: "MP7", category: "Toy Gun", basePrice: 499, openingStock: 0 },
+    { id: "itm_mp5", name: "MP5", category: "Toy Gun", basePrice: 699, openingStock: 0 },
+    { id: "itm_cam", name: "Camera Toy", category: "Toy", basePrice: 199, openingStock: 0 },
+    { id: "itm_koya", name: "Koya Koya", category: "Toy", basePrice: 149, openingStock: 0 },
+    { id: "itm_ammo", name: "Ammo", category: "Ammo", basePrice: 49, openingStock: 0 },
+    { id: "itm_m416", name: "M416", category: "Toy Gun", basePrice: 950, openingStock: 0 },
+    { id: "itm_slr", name: "SLR", category: "Toy Gun", basePrice: 0, openingStock: 0 }
   ],
   suppliers: [
     { id: "sup_mm", name: "MM TOYS", contact: "" },
@@ -78,6 +78,15 @@ window.AURA_WIN_SEED = {
     { id: "prt_1", name: "Partner 1", sharePct: 50 },
     { id: "prt_2", name: "Partner 2", sharePct: 50 }
   ],
+  expenseCategories: [
+    { id: "cat_courier", name: "Courier / Shipping", isSystem: true },
+    { id: "cat_marketing", name: "Marketing & Ads", isSystem: false },
+    { id: "cat_packaging", name: "Packaging", isSystem: false },
+    { id: "cat_travel", name: "Travel", isSystem: false },
+    { id: "cat_rent", name: "Rent & Utilities", isSystem: false },
+    { id: "cat_misc", name: "Miscellaneous", isSystem: false }
+  ],
   withdrawals: [],
-  adjustments: []
+  adjustments: [],
+  openingBalance: 0
 };

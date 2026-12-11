@@ -33,8 +33,8 @@
   const MAPPERS = {
     items: {
       table: "aura_win_items",
-      fromDb: (r) => ({ id: r.id, name: r.name, category: r.category || "Toy", basePrice: Number(r.base_price) || 0 }),
-      toDb: (x) => ({ id: x.id, name: x.name, category: x.category || "Toy", base_price: Number(x.basePrice) || 0 })
+      fromDb: (r) => ({ id: r.id, name: r.name, category: r.category || "Toy", basePrice: Number(r.base_price) || 0, openingStock: Number(r.opening_stock) || 0 }),
+      toDb: (x) => ({ id: x.id, name: x.name, category: x.category || "Toy", base_price: Number(x.basePrice) || 0, opening_stock: Number(x.openingStock) || 0 })
     },
     suppliers: {
       table: "aura_win_suppliers",
@@ -75,19 +75,38 @@
       table: "aura_win_adjustments",
       fromDb: (r) => ({ id: r.id, date: r.entry_date, type: r.adj_type || "damage", item: r.item, qty: Number(r.qty) || 0, notes: r.notes || "" }),
       toDb: (x) => ({ id: x.id, entry_date: x.date, adj_type: x.type || "damage", item: x.item, qty: Number(x.qty) || 0, notes: x.notes || "" })
+    },
+    expenseCategories: {
+      table: "aura_win_expense_categories",
+      fromDb: (r) => ({ id: r.id, name: r.name, isSystem: Boolean(r.is_system) }),
+      toDb: (x) => ({ id: x.id, name: x.name, is_system: Boolean(x.isSystem) })
     }
   };
 
   async function fetchAll() {
     const keys = Object.keys(MAPPERS);
-    const results = await Promise.all(
-      keys.map((k) => req(`${MAPPERS[k].table}?select=*&order=created_at.asc`, { headers: headers() }))
-    );
+    const [results, settingsRows] = await Promise.all([
+      Promise.all(keys.map((k) => req(`${MAPPERS[k].table}?select=*&order=created_at.asc`, { headers: headers() }))),
+      req("aura_win_settings?select=key,value", { headers: headers() }).catch(() => [])
+    ]);
     const out = {};
     keys.forEach((k, idx) => {
       out[k] = mapFromDb(results[idx], MAPPERS[k].fromDb);
     });
+    const settingsMap = {};
+    (Array.isArray(settingsRows) ? settingsRows : []).forEach((s) => {
+      settingsMap[s.key] = s.value;
+    });
+    out.openingBalance = Number(settingsMap.opening_balance) || 0;
     return out;
+  }
+
+  async function saveSetting(key, value) {
+    await req("aura_win_settings?on_conflict=key", {
+      method: "POST",
+      headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify([{ key, value: String(value), updated_at: new Date().toISOString() }])
+    });
   }
 
   async function upsertRows(entity, rows) {
@@ -120,12 +139,14 @@
       )
     );
     await Promise.all(keys.map((k) => upsertRows(k, fullState[k] || [])));
+    await saveSetting("opening_balance", Number(fullState.openingBalance) || 0);
   }
 
   window.AuraWinSupabase = {
     fetchAll,
     upsertRows,
     deleteRow,
+    saveSetting,
     replaceAll
   };
 })();

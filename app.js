@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "aura_win_finance_ledger_v1";
+  const COURIER_CATEGORY = "Courier / Shipping";
 
   const TAB_META = {
     analytics: {
@@ -64,8 +65,10 @@
         sales: Array.isArray(parsed.sales) ? parsed.sales : [],
         expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
         partners: Array.isArray(parsed.partners) && parsed.partners.length ? parsed.partners : seed.partners,
+        expenseCategories: Array.isArray(parsed.expenseCategories) && parsed.expenseCategories.length ? parsed.expenseCategories : seed.expenseCategories,
         withdrawals: Array.isArray(parsed.withdrawals) ? parsed.withdrawals : [],
-        adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : []
+        adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : [],
+        openingBalance: Number(parsed.openingBalance) || 0
       };
     } catch (err) {
       return cloneSeed();
@@ -116,21 +119,7 @@
     if (!window.AuraWinSupabase) return;
     setSyncStatus("syncing", "Syncing Supabase...");
     try {
-      const MIGRATION_KEY = "aura_win_supa_migrated_v2";
-      let remote = await window.AuraWinSupabase.fetchAll();
-
-      if (!localStorage.getItem(MIGRATION_KEY) && localStorage.getItem(STORAGE_KEY)) {
-        const entities = ["items", "suppliers", "combos", "purchases", "sales", "expenses", "partners", "withdrawals", "adjustments"];
-        for (const k of entities) {
-          const localRows = state[k] || [];
-          if (localRows.length) {
-            await window.AuraWinSupabase.upsertRows(k, localRows);
-          }
-        }
-        remote = await window.AuraWinSupabase.fetchAll();
-      }
-
-      localStorage.setItem(MIGRATION_KEY, "1");
+      const remote = await window.AuraWinSupabase.fetchAll();
       if (remote.items && remote.items.length) {
         state = {
           items: remote.items,
@@ -140,8 +129,10 @@
           sales: remote.sales || [],
           expenses: remote.expenses || [],
           partners: remote.partners && remote.partners.length ? remote.partners : cloneSeed().partners,
+          expenseCategories: remote.expenseCategories && remote.expenseCategories.length ? remote.expenseCategories : cloneSeed().expenseCategories,
           withdrawals: remote.withdrawals || [],
-          adjustments: remote.adjustments || []
+          adjustments: remote.adjustments || [],
+          openingBalance: Number(remote.openingBalance) || 0
         };
         saveState();
         renderAll();
@@ -217,9 +208,13 @@
     state.purchases.forEach((p) => ensureItem(p.item));
 
     const map = new Map();
+    const openingMap = new Map();
+    state.items.forEach((i) => openingMap.set(i.name, Number(i.openingStock) || 0));
+
     itemOrder.forEach((name) => {
       map.set(name, {
         item: name,
+        openingStock: openingMap.get(name) || 0,
         purchasedQty: 0,
         purchaseSpend: 0,
         directSalesQty: 0,
@@ -267,6 +262,7 @@
       row.lossQty += q;
     });
 
+    let totalOpening = 0;
     let totalPurchased = 0;
     let totalDirect = 0;
     let totalCombo = 0;
@@ -276,10 +272,11 @@
 
     const rows = itemOrder.map((name) => {
       const r = map.get(name);
-      r.balanceStock = r.purchasedQty - r.directSalesQty - r.comboSalesQty - r.lossQty;
+      r.balanceStock = r.openingStock + r.purchasedQty - r.directSalesQty - r.comboSalesQty - r.lossQty;
       r.avgCost = r.purchasedQty > 0 ? r.purchaseSpend / r.purchasedQty : 0;
       r.stockValue = r.balanceStock > 0 ? r.balanceStock * r.avgCost : 0;
 
+      totalOpening += r.openingStock;
       totalPurchased += r.purchasedQty;
       totalDirect += r.directSalesQty;
       totalCombo += r.comboSalesQty;
@@ -292,7 +289,7 @@
     return {
       rows,
       byName: map,
-      totals: { totalPurchased, totalDirect, totalCombo, totalLoss, totalBalance, totalValuation }
+      totals: { totalOpening, totalPurchased, totalDirect, totalCombo, totalLoss, totalBalance, totalValuation }
     };
   }
 
@@ -362,19 +359,22 @@
     const totalExpenses = state.expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
     const totalWithdrawals = state.withdrawals.reduce((acc, w) => acc + (Number(w.amount) || 0), 0);
 
-    const netCash = totalSales - totalPurchases - totalExpenses;
+    const openingBal = Number(state.openingBalance) || 0;
+    const netCash = openingBal + totalSales - totalPurchases - totalExpenses;
     const netProfit = netCash + inv.totals.totalValuation;
 
     document.getElementById("financialSummaryBlock").classList.toggle("is-hidden", hideValues);
     document.querySelectorAll(".col-fin-value").forEach((el) => el.classList.toggle("is-hidden", hideValues));
     const toggleBtn = document.getElementById("toggleValuesBtn");
     toggleBtn.textContent = hideValues ? "Show Values" : "Hide Values";
+    const mobileToggleBtn = document.getElementById("mobileToggleValuesBtn");
+    if (mobileToggleBtn) mobileToggleBtn.classList.toggle("is-active", !hideValues);
 
     renderKpiCards("analyticsKpis", [
       { label: "Total Sales", value: fmtMoney(totalSales), sub: `Direct ${fmtMoney(leveled.direct.total)} + Combo ${fmtMoney(leveled.combo.total)}`, color: "green" },
       { label: "Total Purchases", value: fmtMoney(totalPurchases), sub: `${state.purchases.length} orders`, color: "blue" },
       { label: "Total Expenses", value: fmtMoney(totalExpenses), sub: `${state.expenses.length} entries`, color: "rose" },
-      { label: "Net Cash Balance", value: fmtMoney(netCash), sub: "Sales - Purchases - Expenses", color: netCash >= 0 ? "green" : "rose" },
+      { label: "Net Cash Balance", value: fmtMoney(netCash), sub: openingBal ? `Open ${fmtMoney(openingBal)} + Sales - Buy - Exp` : "Sales - Purchases - Expenses", color: netCash >= 0 ? "green" : "rose" },
       { label: "Partner Withdrawals", value: fmtMoney(totalWithdrawals), sub: `Cash left: ${fmtMoney(netCash - totalWithdrawals)}`, color: "purple" },
       { label: "Net Profit", value: fmtMoney(netProfit), sub: `Cash + Stock (${fmtMoney(inv.totals.totalValuation)})`, color: "green", accent: true }
     ]);
@@ -431,6 +431,7 @@
         return `
           <tr>
             <td><strong>${escapeHtml(r.item)}</strong></td>
+            <td class="num"><input type="number" class="opening-stock-input" min="0" step="1" value="${r.openingStock}" data-opening-item="${escapeHtml(r.item)}" aria-label="Opening balance for ${escapeHtml(r.item)}" /></td>
             <td class="num">${fmtInt(r.purchasedQty)}</td>
             <td class="num">${fmtInt(r.directSalesQty)}</td>
             <td class="num">${fmtInt(r.comboSalesQty)}</td>
@@ -444,6 +445,7 @@
     document.getElementById("stockTableFoot").innerHTML = `
       <tr>
         <td>TOTAL</td>
+        <td class="num">${fmtInt(inv.totals.totalOpening)}</td>
         <td class="num">${fmtInt(inv.totals.totalPurchased)}</td>
         <td class="num">${fmtInt(inv.totals.totalDirect)}</td>
         <td class="num">${fmtInt(inv.totals.totalCombo)}</td>
@@ -489,8 +491,8 @@
       .map((r) => {
         const y = padT + innerH * (1 - r);
         const label = hideValues ? "•••" : "₹" + Math.round(maxVal * r).toLocaleString("en-IN");
-        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />
-                <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748b">${label}</text>`;
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--chart-grid)" stroke-dasharray="3 3" />
+                <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--chart-text)">${label}</text>`;
       })
       .join("");
 
@@ -503,10 +505,10 @@
         const eTip = hideValues ? `${d.date} Expenses` : `${d.date} Expenses: ${fmtMoney(d.expenses)}`;
         return `
           <g>
-            <rect x="${startX}" y="${yPos(d.sales)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.sales) - padT))}" rx="3" fill="#047857"><title>${sTip}</title></rect>
-            <rect x="${startX + barW + 2}" y="${yPos(d.purchases)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.purchases) - padT))}" rx="3" fill="#0284c7"><title>${pTip}</title></rect>
-            <rect x="${startX + (barW + 2) * 2}" y="${yPos(d.expenses)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.expenses) - padT))}" rx="3" fill="#dc2626"><title>${eTip}</title></rect>
-            <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#64748b">${d.date.slice(5)}</text>
+            <rect x="${startX}" y="${yPos(d.sales)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.sales) - padT))}" rx="3" fill="var(--brand)"><title>${sTip}</title></rect>
+            <rect x="${startX + barW + 2}" y="${yPos(d.purchases)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.purchases) - padT))}" rx="3" fill="var(--blue)"><title>${pTip}</title></rect>
+            <rect x="${startX + (barW + 2) * 2}" y="${yPos(d.expenses)}" width="${barW}" height="${Math.max(1, innerH - (yPos(d.expenses) - padT))}" rx="3" fill="var(--rose)"><title>${eTip}</title></rect>
+            <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="var(--chart-text)">${d.date.slice(5)}</text>
           </g>`;
       })
       .join("");
@@ -564,10 +566,10 @@
     container.innerHTML = `
       <div class="donut-layout">
         <svg viewBox="0 0 148 148" width="148" height="148">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="20" />
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track-bg)" stroke-width="20" />
           ${arcs}
-          <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="10.5" fill="#64748b" font-weight="600">${centerTop}</text>
-          <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="12.5" fill="#0f172a" font-weight="800">${centerVal}</text>
+          <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="10.5" fill="var(--chart-text)" font-weight="600">${centerTop}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="12.5" fill="var(--text)" font-weight="800">${centerVal}</text>
         </svg>
         <div class="donut-list">${listHtml}</div>
       </div>`;
@@ -668,6 +670,10 @@
     document.getElementById("saleLiveSubtotal").textContent = fmtMoney(subtotal);
     document.getElementById("saleLiveDelivery").textContent = fmtMoney(delivery);
     document.getElementById("saleLiveTotal").textContent = fmtMoney(subtotal + delivery);
+
+    const isEditing = Boolean(document.getElementById("saleEditId").value);
+    const wrap = document.getElementById("saleMatchDeliveryWrap");
+    if (wrap) wrap.classList.toggle("is-hidden", isEditing || delivery <= 0);
   }
 
   function renderSales() {
@@ -913,18 +919,61 @@
   }
 
   /* EXPENSES */
+  function populateExpenseCategories() {
+    const catList = state.expenseCategories && state.expenseCategories.length
+      ? state.expenseCategories
+      : cloneSeed().expenseCategories;
+    const names = new Set(catList.map((c) => c.name));
+    names.add(COURIER_CATEGORY);
+    state.expenses.forEach((e) => e.category && names.add(e.category));
+
+    const entrySelect = document.getElementById("expenseCategory");
+    const prevEntry = entrySelect.value;
+    entrySelect.innerHTML = Array.from(names)
+      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+      .join("");
+    if (prevEntry && names.has(prevEntry)) entrySelect.value = prevEntry;
+
+    const filterSelect = document.getElementById("expenseCategoryFilter");
+    const prevFilter = filterSelect.value;
+    filterSelect.innerHTML = `<option value="all">All Categories</option>` +
+      Array.from(names).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if (prevFilter && (prevFilter === "all" || names.has(prevFilter))) filterSelect.value = prevFilter;
+  }
+
   function renderExpenses() {
+    populateExpenseCategories();
     const catFilter = document.getElementById("expenseCategoryFilter").value;
     const query = document.getElementById("expenseSearch").value.trim().toLowerCase();
     const totalAll = state.expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     document.getElementById("expenseTotalBadge").textContent = `Total: ${fmtMoney(totalAll)}`;
 
-    const cats = new Set(state.expenses.map((e) => e.category).filter(Boolean));
-    const catSelect = document.getElementById("expenseCategoryFilter");
-    const prevCat = catSelect.value;
-    catSelect.innerHTML = `<option value="all">All Categories</option>` +
-      Array.from(cats).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    if (prevCat) catSelect.value = prevCat;
+    // Courier / Shipping vs Sales Delivery Charge Match
+    const salesDelivery = state.sales.reduce((a, s) => a + (Number(s.delivery) || 0), 0);
+    const courierExp = state.expenses
+      .filter((e) => e.category === COURIER_CATEGORY)
+      .reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const diff = salesDelivery - courierExp;
+
+    document.getElementById("matchSalesDelivery").textContent = fmtMoney(salesDelivery);
+    document.getElementById("matchCourierExp").textContent = fmtMoney(courierExp);
+    document.getElementById("matchDiff").textContent = fmtMoney(diff);
+
+    const badge = document.getElementById("shippingMatchBadge");
+    const syncBtn = document.getElementById("syncDeliveryBtn");
+    if (Math.abs(diff) < 0.01) {
+      badge.className = "pill pill-green";
+      badge.textContent = "Matched ✓";
+      syncBtn.classList.add("is-hidden");
+    } else if (diff > 0) {
+      badge.className = "pill pill-amber";
+      badge.textContent = `Unmatched ${fmtMoney(diff)}`;
+      syncBtn.classList.remove("is-hidden");
+    } else {
+      badge.className = "pill pill-rose";
+      badge.textContent = `Extra Paid ${fmtMoney(Math.abs(diff))}`;
+      syncBtn.classList.add("is-hidden");
+    }
 
     const filtered = state.expenses
       .filter((e) => {
@@ -962,7 +1011,8 @@
     const totalPurchases = state.purchases.reduce((a, p) => a + computePurchaseTotal(p), 0);
     const totalExpenses = state.expenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const totalWithdrawn = state.withdrawals.reduce((a, w) => a + (Number(w.amount) || 0), 0);
-    const cashInBusiness = totalSales - totalPurchases - totalExpenses - totalWithdrawn;
+    const openingBal = Number(state.openingBalance) || 0;
+    const cashInBusiness = openingBal + totalSales - totalPurchases - totalExpenses - totalWithdrawn;
 
     document.getElementById("withdrawalTotalBadge").textContent = `Total: ${fmtMoney(totalWithdrawn)}`;
     document.getElementById("cashInBusinessText").textContent = `Cash in Business: ${fmtMoney(cashInBusiness)}`;
@@ -1028,13 +1078,52 @@
       : `<tr><td colspan="6" class="muted">No partner withdrawals recorded yet.</td></tr>`;
   }
 
-  /* ITEMS, COMBOS & SUPPLIERS */
+  /* OPENING STOCK & OPENING BALANCE + ITEMS/SUPPLIERS/COMBOS */
+  function renderOpeningSection() {
+    const openingBal = Number(state.openingBalance) || 0;
+    document.getElementById("openingBalanceBadge").textContent = fmtMoney(openingBal);
+    document.getElementById("openingBalanceInput").value = openingBal;
+
+    const select = document.getElementById("openingStockItem");
+    const prev = select.value;
+    const names = new Set(state.items.map((i) => i.name));
+    state.purchases.forEach((p) => p.item && names.add(p.item));
+    select.innerHTML = Array.from(names)
+      .map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`)
+      .join("");
+    if (prev && names.has(prev)) select.value = prev;
+
+    const selectedItem = state.items.find((i) => i.name === select.value);
+    document.getElementById("openingStockQty").value = selectedItem ? Number(selectedItem.openingStock) || 0 : 0;
+
+    const totalOpening = state.items.reduce((a, i) => a + (Number(i.openingStock) || 0), 0);
+    document.getElementById("openingStockTotalBadge").textContent = `${fmtInt(totalOpening)} Units`;
+
+    document.getElementById("openingStockListBody").innerHTML = state.items
+      .map(
+        (i) => `
+      <tr>
+        <td><strong>${escapeHtml(i.name)}</strong></td>
+        <td class="num"><strong>${fmtInt(i.openingStock || 0)}</strong></td>
+        <td class="actions-col">
+          <div class="action-btns">
+            <button class="icon-btn" data-edit-opening="${escapeHtml(i.name)}" type="button">Edit</button>
+            <button class="icon-btn icon-btn--danger" data-clear-opening="${escapeHtml(i.name)}" type="button">Clear</button>
+          </div>
+        </td>
+      </tr>`
+      )
+      .join("");
+  }
+
   function renderMaster() {
+    renderOpeningSection();
     document.getElementById("itemMasterBody").innerHTML = state.items
       .map(
         (i) => `
       <tr>
         <td><strong>${escapeHtml(i.name)}</strong></td>
+        <td class="num">${fmtInt(i.openingStock || 0)}</td>
         <td class="num"><strong>${fmtMoney(i.basePrice)}</strong></td>
         <td class="actions-col">
           <div class="action-btns">
@@ -1059,6 +1148,30 @@
         </td>
       </tr>`
       )
+      .join("");
+
+    const cats = state.expenseCategories && state.expenseCategories.length
+      ? state.expenseCategories
+      : cloneSeed().expenseCategories;
+    document.getElementById("expCatMasterBody").innerHTML = cats
+      .map((c) => {
+        const isLocked = c.isSystem || c.name === COURIER_CATEGORY;
+        const ruleBadge = isLocked
+          ? `<span class="pill pill-green">Matches Sales Delivery</span>`
+          : `<span class="pill pill-slate">Custom</span>`;
+        const actions = isLocked
+          ? `<span class="muted">Locked</span>`
+          : `<div class="action-btns">
+               <button class="icon-btn" data-edit-expcat="${c.id}" type="button">Edit</button>
+               <button class="icon-btn icon-btn--danger" data-del-expcat="${c.id}" type="button">Del</button>
+             </div>`;
+        return `
+          <tr>
+            <td><span class="pill pill-amber">${escapeHtml(c.name)}</span></td>
+            <td>${ruleBadge}</td>
+            <td class="actions-col">${actions}</td>
+          </tr>`;
+      })
       .join("");
 
     document.getElementById("comboMasterBody").innerHTML = state.combos
@@ -1119,34 +1232,183 @@
     renderMaster();
   }
 
+  function setMobileSidebarOpen(open) {
+    document.getElementById("sidebar").classList.toggle("is-open", open);
+    const backdrop = document.getElementById("sidebarBackdrop");
+    if (backdrop) backdrop.classList.toggle("is-hidden", !open);
+  }
+
   function switchTab(tab) {
-    document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === tab));
+    if (!tab || !TAB_META[tab]) return;
+    document.querySelectorAll(".nav-item, .bottom-nav-item").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.tab === tab);
+    });
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("is-active", p.id === `tab-${tab}`));
-    document.getElementById("pageTitle").textContent = TAB_META[tab].title;
-    document.getElementById("pageSubtitle").textContent = TAB_META[tab].subtitle;
-    document.getElementById("sidebar").classList.remove("is-open");
+    setMobileSidebarOpen(false);
     document.getElementById("toggleValuesBtn").classList.toggle("is-hidden", tab !== "analytics");
+    const mobileToggleBtn = document.getElementById("mobileToggleValuesBtn");
+    if (mobileToggleBtn) mobileToggleBtn.classList.toggle("is-hidden", tab !== "analytics");
+    const quickSheet = document.getElementById("mobileQuickSheet");
+    const fabBtn = document.getElementById("mobileFabBtn");
+    if (quickSheet) quickSheet.classList.add("is-hidden");
+    if (fabBtn) fabBtn.classList.remove("is-open");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   /* EVENTS */
   function bindEvents() {
-    document.querySelectorAll(".nav-item").forEach((btn) => {
+    document.querySelectorAll(".nav-item, .bottom-nav-item[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
     document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.toggle("is-open");
+      const isOpen = document.getElementById("sidebar").classList.contains("is-open");
+      setMobileSidebarOpen(!isOpen);
     });
 
-    document.getElementById("quickAddSaleBtn").addEventListener("click", () => {
-      switchTab("sales");
-      document.getElementById("saleItem").focus();
+    const mobileAccountPill = document.getElementById("mobileAccountPill");
+    if (mobileAccountPill) {
+      mobileAccountPill.addEventListener("click", () => setMobileSidebarOpen(true));
+    }
+
+    const mobileSyncBtn = document.getElementById("mobileSyncBtn");
+    if (mobileSyncBtn) {
+      mobileSyncBtn.addEventListener("click", async () => {
+        mobileSyncBtn.classList.add("is-spinning");
+        await connectAndSyncSupabase();
+        mobileSyncBtn.classList.remove("is-spinning");
+        showToast("Synced with Supabase");
+      });
+    }
+
+    const mobileToggleBtn = document.getElementById("mobileToggleValuesBtn");
+    if (mobileToggleBtn) {
+      mobileToggleBtn.addEventListener("click", () => {
+        hideValues = !hideValues;
+        renderAnalytics();
+      });
+    }
+
+    const mobileFabBtn = document.getElementById("mobileFabBtn");
+    const mobileQuickSheet = document.getElementById("mobileQuickSheet");
+    if (mobileFabBtn && mobileQuickSheet) {
+      mobileFabBtn.addEventListener("click", () => {
+        const willOpen = mobileQuickSheet.classList.contains("is-hidden");
+        mobileQuickSheet.classList.toggle("is-hidden", !willOpen);
+        mobileFabBtn.classList.toggle("is-open", willOpen);
+      });
+      mobileQuickSheet.addEventListener("click", (e) => {
+        if (e.target === mobileQuickSheet) {
+          mobileQuickSheet.classList.add("is-hidden");
+          mobileFabBtn.classList.remove("is-open");
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-quick-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.quickTab));
     });
+
+    const mobileQuickDamageBtn = document.getElementById("mobileQuickDamageBtn");
+    if (mobileQuickDamageBtn) {
+      mobileQuickDamageBtn.addEventListener("click", () => {
+        switchTab("sales");
+        const adj = document.getElementById("adjustmentForm");
+        if (adj) adj.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+
+    const backdrop = document.getElementById("sidebarBackdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", () => setMobileSidebarOpen(false));
+    }
 
     document.getElementById("toggleValuesBtn").addEventListener("click", () => {
       hideValues = !hideValues;
       renderAnalytics();
+    });
+
+    document.getElementById("jumpOpeningBtn").addEventListener("click", () => {
+      switchTab("master");
+      document.getElementById("openingBalanceInput").focus();
+    });
+
+    document.getElementById("openingBalanceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = Number(document.getElementById("openingBalanceInput").value) || 0;
+      state.openingBalance = val;
+      saveState();
+      renderAll();
+      if (window.AuraWinSupabase && window.AuraWinSupabase.saveSetting) {
+        setSyncStatus("syncing", "Syncing...");
+        try {
+          await window.AuraWinSupabase.saveSetting("opening_balance", val);
+          setSyncStatus("connected", "Supabase Connected");
+        } catch (err) {
+          console.error("Supabase opening_balance error:", err);
+          setSyncStatus("offline", "Offline (Saved Locally)");
+        }
+      }
+      showToast(`Opening Balance set to ${fmtMoney(val)}`);
+    });
+
+    document.getElementById("openingStockItem").addEventListener("change", () => {
+      const name = document.getElementById("openingStockItem").value;
+      const itemObj = state.items.find((i) => i.name === name);
+      document.getElementById("openingStockQty").value = itemObj ? Number(itemObj.openingStock) || 0 : 0;
+    });
+
+    document.getElementById("openingStockForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("openingStockItem").value;
+      const qty = Math.max(0, parseInt(document.getElementById("openingStockQty").value, 10) || 0);
+      let itemObj = state.items.find((i) => i.name === name);
+      if (itemObj) {
+        itemObj.openingStock = qty;
+      } else {
+        itemObj = { id: uid("itm"), name, category: "Toy", basePrice: 0, openingStock: qty };
+        state.items.push(itemObj);
+      }
+      saveState();
+      syncUpsert("items", itemObj);
+      renderAll();
+      showToast(`${name} opening stock set to ${qty}`);
+    });
+
+    document.getElementById("openingStockListBody").addEventListener("click", (e) => {
+      const editName = e.target.dataset.editOpening;
+      const clearName = e.target.dataset.clearOpening;
+      if (editName) {
+        document.getElementById("openingStockItem").value = editName;
+        const itemObj = state.items.find((i) => i.name === editName);
+        document.getElementById("openingStockQty").value = itemObj ? Number(itemObj.openingStock) || 0 : 0;
+        document.getElementById("openingStockQty").focus();
+      } else if (clearName) {
+        const itemObj = state.items.find((i) => i.name === clearName);
+        if (!itemObj) return;
+        itemObj.openingStock = 0;
+        saveState();
+        syncUpsert("items", itemObj);
+        renderAll();
+        showToast(`${clearName} opening stock cleared`);
+      }
+    });
+
+    document.getElementById("stockTableBody").addEventListener("change", (e) => {
+      const itemName = e.target.dataset.openingItem;
+      if (!itemName) return;
+      const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+      let itemObj = state.items.find((i) => i.name === itemName);
+      if (itemObj) {
+        itemObj.openingStock = val;
+      } else {
+        itemObj = { id: uid("itm"), name: itemName, category: "Toy", basePrice: 0, openingStock: val };
+        state.items.push(itemObj);
+      }
+      saveState();
+      syncUpsert("items", itemObj);
+      renderAll();
+      showToast(`${itemName} opening balance set to ${val}`);
     });
 
     // Sales
@@ -1193,6 +1455,21 @@
       }
       saveState();
       syncUpsert("sales", entry);
+
+      const matchCheck = document.getElementById("saleMatchDelivery");
+      if (!editId && entry.delivery > 0 && matchCheck && matchCheck.checked) {
+        const expEntry = {
+          id: uid("exp"),
+          date: entry.date,
+          category: COURIER_CATEGORY,
+          notes: `Sales Delivery: ${entry.itemName}`,
+          amount: entry.delivery
+        };
+        state.expenses.push(expEntry);
+        saveState();
+        syncUpsert("expenses", expEntry);
+      }
+
       cancelSaleEdit();
       renderAll();
       showToast(editId ? "Sale updated" : "Sale saved");
@@ -1382,7 +1659,46 @@
       }
     });
 
-    // Expenses
+    // Expenses & Expense Categories
+    document.getElementById("quickAddExpCatBtn").addEventListener("click", () => {
+      const name = prompt("Enter new expense category:");
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (!Array.isArray(state.expenseCategories)) state.expenseCategories = cloneSeed().expenseCategories;
+      if (!state.expenseCategories.some((c) => c.name.toLowerCase() === clean.toLowerCase())) {
+        const catObj = { id: uid("cat"), name: clean, isSystem: false };
+        state.expenseCategories.push(catObj);
+        saveState();
+        syncUpsert("expenseCategories", catObj);
+      }
+      populateExpenseCategories();
+      document.getElementById("expenseCategory").value = clean;
+      renderMaster();
+      showToast(`Category "${clean}" added`);
+    });
+
+    document.getElementById("syncDeliveryBtn").addEventListener("click", () => {
+      const salesDelivery = state.sales.reduce((a, s) => a + (Number(s.delivery) || 0), 0);
+      const courierExp = state.expenses
+        .filter((e) => e.category === COURIER_CATEGORY)
+        .reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const diff = Number((salesDelivery - courierExp).toFixed(2));
+      if (diff <= 0) return;
+
+      const expEntry = {
+        id: uid("exp"),
+        date: todayIso(),
+        category: COURIER_CATEGORY,
+        notes: "Matched with Sales Delivery Charge",
+        amount: diff
+      };
+      state.expenses.push(expEntry);
+      saveState();
+      syncUpsert("expenses", expEntry);
+      renderAll();
+      showToast(`Matched ${fmtMoney(diff)} to ${COURIER_CATEGORY}`);
+    });
+
     function cancelExpenseEdit() {
       document.getElementById("expenseEditId").value = "";
       document.getElementById("expenseNotes").value = "";
@@ -1558,7 +1874,8 @@
         id: editId || uid("itm"),
         name: document.getElementById("masterItemName").value.trim(),
         category: "Toy",
-        basePrice: Number(document.getElementById("masterItemPrice").value) || 0
+        basePrice: Number(document.getElementById("masterItemPrice").value) || 0,
+        openingStock: Math.max(0, parseInt(document.getElementById("masterItemOpening").value, 10) || 0)
       };
       if (editId) {
         const idx = state.items.findIndex((i) => i.id === editId);
@@ -1570,6 +1887,7 @@
       syncUpsert("items", itemObj);
       document.getElementById("itemEditId").value = "";
       document.getElementById("itemMasterForm").reset();
+      document.getElementById("masterItemOpening").value = 0;
       document.getElementById("itemMasterSubmitBtn").textContent = "Save Item";
       renderAll();
       showToast(editId ? "Item updated" : "Item added");
@@ -1584,6 +1902,7 @@
         document.getElementById("itemEditId").value = i.id;
         document.getElementById("masterItemName").value = i.name;
         document.getElementById("masterItemPrice").value = i.basePrice;
+        document.getElementById("masterItemOpening").value = i.openingStock || 0;
         document.getElementById("itemMasterSubmitBtn").textContent = "Update Item";
       } else if (delId) {
         if (!confirm("Delete this item?")) return;
@@ -1644,6 +1963,77 @@
         syncDelete("suppliers", delId);
         renderAll();
         showToast("Supplier removed");
+      }
+    });
+
+    document.getElementById("expCatMasterForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!Array.isArray(state.expenseCategories)) state.expenseCategories = cloneSeed().expenseCategories;
+      const editId = document.getElementById("expCatEditId").value;
+      const name = document.getElementById("masterExpCatName").value.trim();
+      if (!name) return;
+
+      if (editId) {
+        const idx = state.expenseCategories.findIndex((c) => c.id === editId);
+        if (idx >= 0 && !state.expenseCategories[idx].isSystem) {
+          const oldName = state.expenseCategories[idx].name;
+          const catObj = { id: editId, name, isSystem: false };
+          state.expenseCategories[idx] = catObj;
+          const updatedExpenses = [];
+          if (oldName !== name) {
+            state.expenses.forEach((ex) => {
+              if (ex.category === oldName) {
+                ex.category = name;
+                updatedExpenses.push(ex);
+              }
+            });
+          }
+          saveState();
+          syncUpsert("expenseCategories", catObj);
+          if (updatedExpenses.length) syncUpsert("expenses", updatedExpenses);
+        }
+      } else if (!state.expenseCategories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+        const catObj = { id: uid("cat"), name, isSystem: false };
+        state.expenseCategories.push(catObj);
+        saveState();
+        syncUpsert("expenseCategories", catObj);
+      }
+
+      document.getElementById("expCatEditId").value = "";
+      document.getElementById("expCatMasterForm").reset();
+      document.getElementById("expCatMasterSubmitBtn").textContent = "Save Category";
+      document.getElementById("expCatCancelEdit").classList.add("is-hidden");
+      renderAll();
+      showToast(editId ? "Category updated" : "Category added");
+    });
+
+    document.getElementById("expCatCancelEdit").addEventListener("click", () => {
+      document.getElementById("expCatEditId").value = "";
+      document.getElementById("expCatMasterForm").reset();
+      document.getElementById("expCatMasterSubmitBtn").textContent = "Save Category";
+      document.getElementById("expCatCancelEdit").classList.add("is-hidden");
+    });
+
+    document.getElementById("expCatMasterBody").addEventListener("click", (e) => {
+      const editId = e.target.dataset.editExpcat;
+      const delId = e.target.dataset.delExpcat;
+      if (editId) {
+        const c = (state.expenseCategories || []).find((x) => x.id === editId);
+        if (!c || c.isSystem) return;
+        document.getElementById("expCatEditId").value = c.id;
+        document.getElementById("masterExpCatName").value = c.name;
+        document.getElementById("expCatMasterSubmitBtn").textContent = "Update Category";
+        document.getElementById("expCatCancelEdit").classList.remove("is-hidden");
+        document.getElementById("masterExpCatName").focus();
+      } else if (delId) {
+        const c = (state.expenseCategories || []).find((x) => x.id === delId);
+        if (!c || c.isSystem) return;
+        if (!confirm("Remove this expense category?")) return;
+        state.expenseCategories = state.expenseCategories.filter((x) => x.id !== delId);
+        saveState();
+        syncDelete("expenseCategories", delId);
+        renderAll();
+        showToast("Category removed");
       }
     });
 
@@ -1782,7 +2172,6 @@
         setSyncStatus("syncing", "Resetting Supabase...");
         try {
           await window.AuraWinSupabase.replaceAll(state);
-          localStorage.setItem("aura_win_supa_migrated_v2", "1");
           setSyncStatus("connected", "Supabase Connected");
         } catch (err) {
           console.error("Supabase reset error:", err);
@@ -1793,7 +2182,41 @@
     });
   }
 
+  function applyTheme(theme) {
+    const valid = ["emerald", "midnight", "indigo"].includes(theme) ? theme : "emerald";
+    if (valid === "emerald") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", valid);
+    }
+    const sel = document.getElementById("themeSelect");
+    if (sel) sel.value = valid;
+    localStorage.setItem("aura_win_theme_v1", valid);
+  }
+
+  function updateMobileGreeting() {
+    const titleEl = document.getElementById("mobileGreetTitle");
+    const dateEl = document.getElementById("mobileGreetDate");
+    const now = new Date();
+    const hour = now.getHours();
+    const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    if (titleEl) titleEl.textContent = `${greet}, Shibil`;
+    if (dateEl) {
+      dateEl.textContent = now.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      });
+    }
+  }
+
   function init() {
+    applyTheme(localStorage.getItem("aura_win_theme_v1") || "emerald");
+    updateMobileGreeting();
+    document.getElementById("themeSelect").addEventListener("change", (e) => {
+      applyTheme(e.target.value);
+    });
+
     const today = todayIso();
     ["saleDate", "adjDate", "purchaseDate", "expenseDate", "withdrawalDate"].forEach((id) => {
       document.getElementById(id).value = today;

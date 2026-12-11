@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Aura Win — Simple Finance &amp; Stock Ledger</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -61,6 +61,17 @@
           <span class="dot-live"></span>
           <span id="syncStatusText">Connecting Supabase...</span>
         </div>
+        <button class="btn btn-outline btn-sm btn-full" id="toggleValuesBtn" type="button">
+          Show Values
+        </button>
+        <div class="field">
+          <label for="themeSelect" class="sr-only">Theme</label>
+          <select id="themeSelect" class="select-compact" aria-label="Theme">
+            <option value="emerald">Theme: Emerald Light</option>
+            <option value="midnight">Theme: Midnight Dark</option>
+            <option value="indigo">Theme: Royal Indigo</option>
+          </select>
+        </div>
         <button class="btn btn-outline btn-sm btn-full" id="openDataModalBtn" type="button">
           Export / Reset Data
         </button>
@@ -69,21 +80,30 @@
 
     <!-- Main Area -->
     <div class="main-wrap">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle Menu">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      <!-- Mobile-only Minimal Header (Reference Mint Theme) -->
+      <div class="mobile-header">
+        <div class="mobile-header-top">
+          <button class="mobile-icon-plain" id="mobileMenuBtn" type="button" aria-label="Open Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
           </button>
-          <div>
-            <h1 class="page-title" id="pageTitle">Analytics</h1>
-            <p class="page-subtitle" id="pageSubtitle">Sales, purchases, expenses, partner withdrawals &amp; balance stock</p>
+          <div class="mobile-header-pills">
+            <button class="mobile-mint-btn" id="mobileSyncBtn" type="button" aria-label="Sync Supabase" title="Sync Supabase">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button class="mobile-mint-btn" id="mobileToggleValuesBtn" type="button" aria-label="Show or hide values" title="Show / Hide Values">₹</button>
           </div>
         </div>
-        <div class="topbar-actions">
-          <button class="btn btn-outline btn-sm" id="toggleValuesBtn" type="button">Show Values</button>
-          <button class="btn btn-primary btn-sm" id="quickAddSaleBtn" type="button">+ New Sale</button>
+        <div class="mobile-greet-row">
+          <div>
+            <div class="mobile-greet-title" id="mobileGreetTitle">Good morning, Shibil</div>
+            <div class="mobile-greet-date" id="mobileGreetDate"></div>
+          </div>
+          <button class="mobile-account-pill" id="mobileAccountPill" type="button">
+            <span>Aura Win</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
-      </header>
+      </div>
 
       <main class="content">
         <!-- TAB 1: ANALYTICS -->
@@ -124,15 +144,19 @@
             <div class="card-head">
               <div>
                 <h2>Balance Stock Table</h2>
-                <p class="muted">Purchased minus Direct, Combo &amp; Damage/Sample = Remaining Stock</p>
+                <p class="muted">Opening + Purchased minus Direct, Combo &amp; Damage/Sample = Balance Stock</p>
               </div>
-              <span class="pill pill-green" id="stockTotalBadge">0 In Stock</span>
+              <div class="btn-row">
+                <button class="btn btn-outline btn-sm" id="jumpOpeningBtn" type="button">+ Opening Entry</button>
+                <span class="pill pill-green" id="stockTotalBadge">0 In Stock</span>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="data-table data-table--compact">
                 <thead>
                   <tr>
                     <th>Item</th>
+                    <th class="num">Opening</th>
                     <th class="num">Purchased</th>
                     <th class="num">Direct</th>
                     <th class="num">Combo</th>
@@ -240,7 +264,13 @@
               </div>
 
               <div class="form-actions">
-                <div class="combo-preview" id="saleComboPreview"></div>
+                <div>
+                  <div class="combo-preview" id="saleComboPreview"></div>
+                  <label class="inline-check is-hidden" id="saleMatchDeliveryWrap">
+                    <input type="checkbox" id="saleMatchDelivery" checked />
+                    <span>Also record Delivery in <strong>Courier / Shipping</strong> Expense</span>
+                  </label>
+                </div>
                 <div class="btn-row">
                   <button type="button" class="btn btn-ghost is-hidden" id="saleCancelEdit">Cancel</button>
                   <button type="submit" class="btn btn-primary" id="saleSubmitBtn">Save Sale</button>
@@ -481,16 +511,12 @@
                   <label for="expenseDate">Date</label>
                   <input type="date" id="expenseDate" required />
                 </div>
-                <div class="field">
+                <div class="field field--span2">
                   <label for="expenseCategory">Category</label>
-                  <select id="expenseCategory" required>
-                    <option value="Courier / Shipping">Courier / Shipping</option>
-                    <option value="Marketing & Ads">Marketing &amp; Ads</option>
-                    <option value="Packaging">Packaging</option>
-                    <option value="Travel">Travel</option>
-                    <option value="Rent & Utilities">Rent &amp; Utilities</option>
-                    <option value="Miscellaneous">Miscellaneous</option>
-                  </select>
+                  <div class="input-with-btn">
+                    <select id="expenseCategory" required></select>
+                    <button type="button" class="btn btn-outline btn-sm" id="quickAddExpCatBtn">+ New</button>
+                  </div>
                 </div>
                 <div class="field field--span2">
                   <label for="expenseNotes">Notes</label>
@@ -509,6 +535,36 @@
                 </div>
               </div>
             </form>
+          </div>
+
+          <!-- Courier / Shipping vs Sales Delivery Charge Match -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Courier / Shipping vs Sales Delivery Match</h2>
+                <p class="muted">Keeps <strong>Courier / Shipping</strong> expenses matched with Sales Delivery Charges</p>
+              </div>
+              <div class="btn-row">
+                <span class="pill pill-green" id="shippingMatchBadge">Matched ✓</span>
+                <button type="button" class="btn btn-outline btn-sm is-hidden" id="syncDeliveryBtn">Match Difference</button>
+              </div>
+            </div>
+            <div class="calc-strip">
+              <div class="calc-box">
+                <span>Sales Delivery Charge</span>
+                <strong id="matchSalesDelivery">₹0.00</strong>
+              </div>
+              <div class="calc-op">−</div>
+              <div class="calc-box">
+                <span>Courier / Shipping Expense</span>
+                <strong id="matchCourierExp">₹0.00</strong>
+              </div>
+              <div class="calc-op">=</div>
+              <div class="calc-box calc-box--total">
+                <span>Difference</span>
+                <strong id="matchDiff">₹0.00</strong>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -536,6 +592,43 @@
                   </tr>
                 </thead>
                 <tbody id="expenseTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Expense Categories (Add & Edit Section) -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Expense Categories (Add &amp; Edit)</h2>
+                <p class="muted">Create or rename categories (<strong>Courier / Shipping</strong> is locked to match Sales Delivery)</p>
+              </div>
+            </div>
+            <form id="expCatMasterForm" class="entry-form entry-form--compact">
+              <input type="hidden" id="expCatEditId" />
+              <div class="form-grid">
+                <div class="field field--span2">
+                  <label for="masterExpCatName">Category Name</label>
+                  <input type="text" id="masterExpCatName" placeholder="e.g. Fuel, Packaging, Staff" required />
+                </div>
+                <div class="field field--btn">
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-ghost is-hidden" id="expCatCancelEdit">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="expCatMasterSubmitBtn">Save Category</button>
+                  </div>
+                </div>
+              </div>
+            </form>
+            <div class="table-wrap">
+              <table class="data-table data-table--compact">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Rule</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="expCatMasterBody"></tbody>
               </table>
             </div>
           </div>
@@ -634,6 +727,67 @@
 
         <!-- TAB 6: ITEMS, COMBOS & SUPPLIERS -->
         <section class="tab-panel" id="tab-master">
+          <!-- OPENING STOCK & OPENING BALANCE ENTRY SECTION -->
+          <div id="openingSection" class="split-grid split-grid--even">
+            <div class="card form-card">
+              <div class="card-head">
+                <div>
+                  <h2>Opening Balance Entry (Cash)</h2>
+                  <p class="muted">Starting cash/bank balance before sales &amp; purchases</p>
+                </div>
+                <span class="pill pill-green" id="openingBalanceBadge">₹0.00</span>
+              </div>
+              <form id="openingBalanceForm" class="entry-form">
+                <div class="form-grid">
+                  <div class="field field--span2">
+                    <label for="openingBalanceInput">Opening Cash Balance (₹)</label>
+                    <input type="number" id="openingBalanceInput" step="0.01" value="0" required />
+                  </div>
+                  <div class="field field--btn">
+                    <button type="submit" class="btn btn-primary" id="saveOpeningBalanceBtn">Save Opening Balance</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <div class="card form-card">
+              <div class="card-head">
+                <div>
+                  <h2>Opening Stock Entry</h2>
+                  <p class="muted">Set starting stock units per product</p>
+                </div>
+                <span class="pill pill-blue" id="openingStockTotalBadge">0 Units</span>
+              </div>
+              <form id="openingStockForm" class="entry-form entry-form--compact">
+                <div class="form-grid">
+                  <div class="field field--span2">
+                    <label for="openingStockItem">Product</label>
+                    <select id="openingStockItem" required></select>
+                  </div>
+                  <div class="field">
+                    <label for="openingStockQty">Opening Qty</label>
+                    <input type="number" id="openingStockQty" min="0" step="1" value="0" required />
+                  </div>
+                  <div class="field field--btn">
+                    <button type="submit" class="btn btn-primary" id="saveOpeningStockBtn">Save Opening Stock</button>
+                  </div>
+                </div>
+              </form>
+              <div class="table-wrap">
+                <table class="data-table data-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th class="num">Opening Qty</th>
+                      <th class="actions-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="openingStockListBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
           <div class="split-grid split-grid--even">
             <div class="card">
               <div class="card-head">
@@ -650,6 +804,10 @@
                     <label for="masterItemPrice">Selling Price (₹)</label>
                     <input type="number" id="masterItemPrice" min="0" step="0.01" required />
                   </div>
+                  <div class="field">
+                    <label for="masterItemOpening">Opening Balance</label>
+                    <input type="number" id="masterItemOpening" min="0" step="1" value="0" />
+                  </div>
                   <div class="field field--btn">
                     <button type="submit" class="btn btn-primary" id="itemMasterSubmitBtn">Save Item</button>
                   </div>
@@ -660,6 +818,7 @@
                   <thead>
                     <tr>
                       <th>Item</th>
+                      <th class="num">Opening</th>
                       <th class="num">Price</th>
                       <th class="actions-col">Actions</th>
                     </tr>
@@ -775,6 +934,45 @@
       </div>
     </div>
   </div>
+
+  <div class="sidebar-backdrop is-hidden" id="sidebarBackdrop"></div>
+
+  <!-- Mobile Quick Action Sheet (+ FAB) -->
+  <div class="mobile-quick-sheet is-hidden" id="mobileQuickSheet" role="dialog" aria-label="Quick Actions">
+    <div class="mobile-quick-grid">
+      <button type="button" class="quick-pill" data-quick-tab="sales"><span>+ Sale / Combo</span></button>
+      <button type="button" class="quick-pill" data-quick-tab="purchases"><span>+ Purchase</span></button>
+      <button type="button" class="quick-pill" data-quick-tab="expenses"><span>+ Expense</span></button>
+      <button type="button" class="quick-pill" data-quick-tab="withdrawals"><span>+ Partner Draw</span></button>
+      <button type="button" class="quick-pill" data-quick-tab="master"><span>Opening &amp; Items</span></button>
+      <button type="button" class="quick-pill quick-pill--warn" id="mobileQuickDamageBtn"><span>Damage / Sample</span></button>
+    </div>
+  </div>
+
+  <!-- Mobile Floating Pill Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Mobile Navigation">
+    <button class="bottom-nav-item is-active" data-tab="analytics" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="bottom-nav-item" data-tab="sales" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+      <span>Sales</span>
+    </button>
+    <div class="bottom-nav-fab-slot">
+      <button class="bottom-nav-fab" id="mobileFabBtn" type="button" aria-label="Quick Add">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+    <button class="bottom-nav-item" data-tab="purchases" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
+      <span>Buy</span>
+    </button>
+    <button class="bottom-nav-item" data-tab="expenses" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>Exp</span>
+    </button>
+  </nav>
 
   <div class="toast-container" id="toastContainer"></div>
 

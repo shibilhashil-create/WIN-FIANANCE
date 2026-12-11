@@ -23,6 +23,7 @@ try {
     if ((Test-Path $safePath -PathType Leaf) -and $safePath.StartsWith($root)) {
       $ext = [System.IO.Path]::GetExtension($safePath).ToLowerInvariant()
       $ctx.Response.ContentType = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { "application/octet-stream" }
+      $ctx.Response.AddHeader("Cache-Control", "no-store, no-cache, must-revalidate")
       $bytes = [System.IO.File]::ReadAllBytes($safePath)
       $ctx.Response.ContentLength64 = $bytes.Length
       $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
